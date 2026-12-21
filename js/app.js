@@ -1,11 +1,38 @@
-// 0. 숙소(출발지) 정보
+// 0. 숙소(출발지) 및 날짜별 항공편 안내 정보
 const HOTEL = {
   id: "hotel",
-  name: "호텔 무세 긴자 메이테츠",
+  name: "호텔 무스 긴자 메이테츠",
   area: "긴자 7초메",
   lat: 35.6686,
   lng: 139.7647,
   memo: "숙소(출발지) · 7 Chome-12-9 Ginza, Chuo City"
+};
+
+const DAY_INFO = {
+  1: {
+    label: "Day 1 · 1/26(화)",
+    type: "",
+    title: "✈️ 가는 편 · ZE609 (인천 T1 07:00 → 나리타 T3 10:00)",
+    desc: "입국 후 긴자 호텔에 짐 맡기면 오후 12:30~13:00쯤 첫 일정 시작 추천!"
+  },
+  2: {
+    label: "Day 2 · 1/27(수)",
+    type: "full-day",
+    title: "🗓️ 도쿄 풀타임 일정 (2일차)",
+    desc: "아침부터 밤까지 여유롭게 돌기 좋은 날! 숙소 출발로 최적 동선을 짜보세요."
+  },
+  3: {
+    label: "Day 3 · 1/28(목)",
+    type: "full-day",
+    title: "🗓️ 도쿄 풀타임 일정 (3일차)",
+    desc: "아침부터 밤까지 여유롭게 돌기 좋은 날! 숙소 출발로 최적 동선을 짜보세요."
+  },
+  4: {
+    label: "Day 4 · 1/29(금)",
+    type: "departure",
+    title: "✈️ 오는 편 · 7C1104 (나리타 T3 14:00 → 인천 T1 17:05)",
+    desc: "긴자에서 늦어도 10:00~10:30 공항 출발 권장! 오전엔 숙소 근처 1곳만 가볍게 추천해요."
+  }
 };
 
 const STORAGE_KEY = "tokyo_route_planner_v1";
@@ -72,6 +99,7 @@ function renderHotelMarker() {
 
 // DOM 요소
 const dayTabBtns = document.querySelectorAll(".day-tab");
+const dayBannerEl = document.getElementById("day-banner");
 const startFromHotelEl = document.getElementById("start-from-hotel");
 const categoryFilter = document.getElementById("category-filter");
 const tabelogFilter = document.getElementById("tabelog-filter");
@@ -97,7 +125,14 @@ function getDistance(p1, p2) {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-// 3. 장소 목록 렌더링
+// 3. 항공편·일정 배너 렌더링
+function renderDayBanner() {
+  const info = DAY_INFO[state.currentDay];
+  dayBannerEl.className = `day-banner ${info.type}`.trim();
+  dayBannerEl.innerHTML = `<strong>${info.title}</strong>${info.desc}`;
+}
+
+// 4. 장소 목록 렌더링
 function renderPlaceList() {
   const cat = categoryFilter.value;
   const onlyTabelog = tabelogFilter.checked;
@@ -135,10 +170,10 @@ function renderPlaceList() {
   });
 }
 
-// 4. 현재 Day 일정 렌더링
+// 5. 현재 Day 일정 렌더링
 function renderSelectedList() {
   const places = getSelectedPlaces();
-  currentDayLabelEl.textContent = state.currentDay;
+  currentDayLabelEl.textContent = DAY_INFO[state.currentDay].label;
   selectedCountEl.textContent = places.length;
   selectedListEl.innerHTML = "";
 
@@ -173,7 +208,7 @@ function renderSelectedList() {
   });
 }
 
-// 5. 최적 경로 알고리즘
+// 6. 최적 경로 알고리즘
 function optimizeRoute() {
   const places = getSelectedPlaces();
   const minCount = state.startFromHotel ? 1 : 2;
@@ -208,7 +243,7 @@ function optimizeRoute() {
   renderAll();
 }
 
-// 6. 지도에 현재 Day 경로 표시 & 구글 지도 링크 갱신
+// 7. 지도에 현재 Day 경로 표시 & 구글 지도 링크 갱신
 function updateRouteDisplay() {
   routeLayer.clearLayers();
   const places = getSelectedPlaces();
@@ -243,7 +278,7 @@ function updateRouteDisplay() {
   }
 }
 
-// 7. 구글 지도 다중 경유지 대중교통 링크 생성
+// 8. 구글 지도 다중 경유지 대중교통 링크 생성
 function updateGoogleMapsLink(route) {
   const origin = `${route[0].lat},${route[0].lng}`;
   const destination = `${route[route.length - 1].lat},${route[route.length - 1].lng}`;
@@ -268,6 +303,7 @@ function syncTabUI() {
 
 function renderAll() {
   syncTabUI();
+  renderDayBanner();
   renderPlaceList();
   renderSelectedList();
   updateRouteDisplay();
@@ -290,7 +326,7 @@ startFromHotelEl.addEventListener("change", () => {
 
 clearDayBtn.addEventListener("click", () => {
   if (state.days[state.currentDay].length === 0) return;
-  if (confirm(`Day ${state.currentDay} 일정을 모두 비울까요?`)) {
+  if (confirm(`${DAY_INFO[state.currentDay].label} 일정을 모두 비울까요?`)) {
     state.days[state.currentDay] = [];
     saveState();
     renderAll();
