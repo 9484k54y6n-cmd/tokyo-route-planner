@@ -13,19 +13,30 @@
     <aside class="sidebar">
       <h1>🗼 도쿄 경로 플래너</h1>
 
-      <!-- 날짜별 탭 -->
+      <!-- 실제 여행 날짜별 탭 -->
       <div class="day-tabs" id="day-tabs">
-        <button class="day-tab active" data-day="1">Day 1</button>
-        <button class="day-tab" data-day="2">Day 2</button>
-        <button class="day-tab" data-day="3">Day 3</button>
-        <button class="day-tab" data-day="4">Day 4</button>
+        <button class="day-tab active" data-day="1">
+          Day 1<span class="tab-date">1/26(화)</span>
+        </button>
+        <button class="day-tab" data-day="2">
+          Day 2<span class="tab-date">1/27(수)</span>
+        </button>
+        <button class="day-tab" data-day="3">
+          Day 3<span class="tab-date">1/28(목)</span>
+        </button>
+        <button class="day-tab" data-day="4">
+          Day 4<span class="tab-date">1/29(금)</span>
+        </button>
       </div>
+
+      <!-- 항공편·공항 이동 안내 배너 -->
+      <div id="day-banner" class="day-banner"></div>
 
       <!-- 숙소 출발지 고정 -->
       <div class="hotel-box">
         <label class="hotel-toggle">
           <input type="checkbox" id="start-from-hotel" checked />
-          <span>🏨 <strong>호텔 무세 긴자 메이테츠</strong>에서 출발</span>
+          <span>🏨 <strong>호텔 무스 긴자 메이테츠</strong>에서 출발</span>
         </label>
       </div>
 
@@ -48,7 +59,7 @@
 
       <!-- 내가 담은 일정 -->
       <div class="selected-header">
-        <h3>Day <span id="current-day-label">1</span> 일정 (<span id="selected-count">0</span>)</h3>
+        <h3><span id="current-day-label">Day 1 · 1/26(화)</span> 일정 (<span id="selected-count">0</span>)</h3>
         <button id="clear-day-btn" class="text-btn">비우기</button>
       </div>
       <ul id="selected-list" class="list"></ul>
