@@ -51,6 +51,39 @@ hr { border: none; border-top: 1px solid #e5e7eb; margin: 16px 0; }
 }
 .hotel-toggle { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 
+/* 실시간 장소 검색 창 */
+.search-box { margin-bottom: 12px; }
+.search-input-wrap {
+  position: relative; display: flex; align-items: center;
+}
+.search-icon {
+  position: absolute; left: 10px; font-size: 0.85rem; pointer-events: none;
+}
+#search-input {
+  width: 100%; padding: 9px 32px 9px 32px; border: 1.5px solid #cbd5e1;
+  border-radius: 9px; font-size: 0.84rem; background: #fff; color: #111827;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+#search-input:focus {
+  outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.12);
+}
+.search-clear-btn {
+  position: absolute; right: 6px; width: 22px; height: 22px;
+  border: none; border-radius: 50%; background: #e5e7eb; color: #4b5563;
+  font-size: 0.95rem; line-height: 1; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.search-clear-btn:hover { background: #d1d5db; color: #111827; }
+.search-status {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  margin-top: 6px; padding: 0 2px; font-size: 0.76rem; color: #4b5563;
+  flex-wrap: wrap;
+}
+.search-status a {
+  color: #2563eb; font-weight: 600; text-decoration: none;
+}
+.search-status a:hover { text-decoration: underline; }
+
 /* 취향 맞춤 추천 박스 */
 .recommend-box {
   background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px;
@@ -154,7 +187,14 @@ hr { border: none; border-top: 1px solid #e5e7eb; margin: 16px 0; }
 .empty-msg {
   background: #fff; border: 1px dashed #d1d5db; border-radius: 8px;
   padding: 14px 12px; text-align: center; font-size: 0.83rem; color: #6b7280;
+  line-height: 1.5;
 }
+.empty-msg a {
+  display: inline-block; margin-top: 8px; padding: 6px 10px;
+  border-radius: 6px; background: #eff6ff; border: 1px solid #bfdbfe;
+  color: #1d4ed8; font-weight: 600; font-size: 0.8rem; text-decoration: none;
+}
+.empty-msg a:hover { background: #dbeafe; }
 
 .actions { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
 #optimize-btn {
