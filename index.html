@@ -40,6 +40,33 @@
         </label>
       </div>
 
+      <!-- AI(키워드) 취향 맞춤 추천 박스 -->
+      <section class="recommend-box" id="recommend-box">
+        <div class="recommend-header">
+          <span>✨ 취향 맞춤 추천</span>
+          <button type="button" id="recommend-clear-btn" class="text-btn hidden">결과 닫기</button>
+        </div>
+        <div class="recommend-input-row">
+          <input
+            type="text"
+            id="recommend-input"
+            placeholder="예: 야경 데이트, 숙소근처 돈카츠, 실내"
+          />
+          <button type="button" id="recommend-btn">추천</button>
+        </div>
+        <div class="recommend-chips" id="recommend-chips">
+          <button type="button" class="recommend-chip" data-query="야경 데이트">야경·데이트</button>
+          <button type="button" class="recommend-chip" data-query="숙소근처 긴자">숙소 근처</button>
+          <button type="button" class="recommend-chip" data-query="몬자야끼">몬자야끼</button>
+          <button type="button" class="recommend-chip" data-query="고기 돈카츠">고기·돈카츠</button>
+          <button type="button" class="recommend-chip" data-query="해산물 아침">해산물·아침</button>
+          <button type="button" class="recommend-chip" data-query="실내 쇼핑">실내·쇼핑</button>
+          <button type="button" class="recommend-chip" data-query="무료 산책">무료·산책</button>
+          <button type="button" class="recommend-chip" data-query="디즈니 테마파크">디즈니씨</button>
+        </div>
+        <ul id="recommend-list" class="list recommend-list hidden"></ul>
+      </section>
+
       <!-- 지역별 선택 버튼 -->
       <div class="area-section">
         <div class="area-label">📍 지역 선택 (누르면 지도 이동)</div>
