@@ -3,14 +3,14 @@ const HOTEL = {
   id: "hotel",
   name: "호텔 무세 긴자 메이테츠",
   area: "긴자 7초메",
-  lat: 35.6686, // 긴자 7 Chome-12-9 근사 좌표 (구글 지도 핀 우클릭으로 정확한 값 교체 가능)
+  lat: 35.6686,
   lng: 139.7647,
   memo: "숙소(출발지) · 7 Chome-12-9 Ginza, Chuo City"
 };
 
 const STORAGE_KEY = "tokyo_route_planner_v1";
 
-// 상태 (localStorage에 날짜별 장소 id만 저장)
+// 상태 (localStorage에 날짜별 장소 id 저장)
 let state = loadState();
 
 function loadState() {
@@ -214,7 +214,6 @@ function updateRouteDisplay() {
   const places = getSelectedPlaces();
   const fullRoute = state.startFromHotel ? [HOTEL, ...places] : [...places];
 
-  // 각 장소 번호 마커 표시
   const stopLatLngs = [];
   places.forEach((p, idx) => {
     stopLatLngs.push([p.lat, p.lng]);
