@@ -40,6 +40,21 @@
         </label>
       </div>
 
+      <!-- 실시간 장소 검색 창 -->
+      <div class="search-box">
+        <div class="search-input-wrap">
+          <span class="search-icon">🔍</span>
+          <input
+            type="text"
+            id="search-input"
+            placeholder="장소·동네·메뉴 검색 (예: 센소지, 돈카츠, 디즈니씨)"
+            autocomplete="off"
+          />
+          <button type="button" id="search-clear-btn" class="search-clear-btn hidden" aria-label="검색어 지우기">×</button>
+        </div>
+        <div id="search-status" class="search-status hidden"></div>
+      </div>
+
       <!-- AI(키워드) 취향 맞춤 추천 박스 -->
       <section class="recommend-box" id="recommend-box">
         <div class="recommend-header">
