@@ -30,7 +30,7 @@ function getDistance(p1, p2) {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-// 3. 장소 목록 렌더링 (필터 적용)
+// 3. 장소 목록 렌더링 (필터 + 코멘트 표시)
 function renderPlaceList() {
   const cat = categoryFilter.value;
   const onlyTabelog = tabelogFilter.checked;
@@ -52,8 +52,9 @@ function renderPlaceList() {
       <div class="card-info">
         <strong>${place.name}</strong> (${place.area})
         <small>구글 ⭐${place.google} ${place.tabelog ? `| 타베로그 🍽️${place.tabelog}` : ""}</small>
+        <small style="margin-top: 6px; color: #374151; line-height: 1.4;">💬 ${place.memo}</small>
       </div>
-      <button ${isSelected ? "disabled" : ""}>${isSelected ? "담김" : "담기"}</button>
+      <button ${isSelected ? "disabled" : ""} style="flex-shrink: 0; margin-left: 10px;">${isSelected ? "담김" : "담기"}</button>
     `;
     li.querySelector("button").addEventListener("click", () => {
       selectedPlaces.push(place);
@@ -73,9 +74,9 @@ function renderSelectedList() {
     li.innerHTML = `
       <div class="card-info">
         <strong>${idx + 1}. ${place.name}</strong>
-        <small>${place.memo}</small>
+        <small>${place.area}</small>
       </div>
-      <button class="remove">삭제</button>
+      <button class="remove" style="flex-shrink: 0; margin-left: 10px;">삭제</button>
     `;
     li.querySelector("button").addEventListener("click", () => {
       selectedPlaces = selectedPlaces.filter((p) => p.id !== place.id);
@@ -85,7 +86,7 @@ function renderSelectedList() {
   });
 }
 
-// 5. 최적 경로 알고리즘 (첫 번째 장소를 출발지로 가장 가까운 곳 연결)
+// 5. 최적 경로 알고리즘
 function optimizeRoute() {
   if (selectedPlaces.length < 2) {
     alert("최소 2개 이상의 장소를 담아주세요!");
@@ -159,7 +160,6 @@ function renderAll() {
   renderSelectedList();
 }
 
-// 이벤트 연결
 [categoryFilter, tabelogFilter, googleFilter].forEach((el) =>
   el.addEventListener("change", renderPlaceList)
 );
