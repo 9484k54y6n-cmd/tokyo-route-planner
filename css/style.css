@@ -15,15 +15,34 @@ hr { border: none; border-top: 1px solid #e5e7eb; margin: 16px 0; }
 /* Day 1~4 탭 */
 .day-tabs {
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
-  background: #e5e7eb; padding: 4px; border-radius: 10px; margin-bottom: 12px;
+  background: #e5e7eb; padding: 4px; border-radius: 10px; margin-bottom: 10px;
 }
 .day-tab {
-  border: none; background: transparent; padding: 8px 4px; border-radius: 7px;
-  font-size: 0.85rem; font-weight: 600; color: #4b5563; cursor: pointer;
+  border: none; background: transparent; padding: 7px 4px; border-radius: 7px;
+  font-size: 0.84rem; font-weight: 700; color: #4b5563; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+}
+.day-tab .tab-date {
+  font-size: 0.7rem; font-weight: 500; color: #6b7280;
 }
 .day-tab.active {
   background: #fff; color: #111827; box-shadow: 0 1px 3px rgba(0,0,0,0.12);
 }
+.day-tab.active .tab-date { color: #2563eb; font-weight: 600; }
+
+/* 항공편·일정 안내 배너 */
+.day-banner {
+  border-radius: 8px; padding: 10px 12px; margin-bottom: 10px;
+  font-size: 0.82rem; line-height: 1.45;
+  background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af;
+}
+.day-banner.departure {
+  background: #fef2f2; border-color: #fecaca; color: #991b1b;
+}
+.day-banner.full-day {
+  background: #f0fdf4; border-color: #bbf7d0; color: #166534;
+}
+.day-banner strong { display: block; margin-bottom: 2px; font-size: 0.84rem; }
 
 /* 숙소 고정 영역 */
 .hotel-box {
@@ -36,7 +55,7 @@ hr { border: none; border-top: 1px solid #e5e7eb; margin: 16px 0; }
 .filters select { padding: 6px; border-radius: 6px; border: 1px solid #ccc; }
 
 .selected-header { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 8px; }
-.selected-header h3 { margin: 0; }
+.selected-header h3 { margin: 0; font-size: 0.96rem; }
 .text-btn {
   border: none; background: none; color: #6b7280; font-size: 0.8rem;
   cursor: pointer; text-decoration: underline;
