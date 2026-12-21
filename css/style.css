@@ -51,6 +51,22 @@ hr { border: none; border-top: 1px solid #e5e7eb; margin: 16px 0; }
 }
 .hotel-toggle { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 
+/* 지역별 선택 버튼 */
+.area-section { margin-bottom: 12px; }
+.area-label {
+  font-size: 0.82rem; font-weight: 700; color: #374151; margin-bottom: 6px;
+}
+.area-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.area-chip {
+  border: 1px solid #d1d5db; background: #fff; color: #374151;
+  border-radius: 999px; padding: 5px 10px; font-size: 0.78rem; font-weight: 600;
+  cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.area-chip:hover { background: #f3f4f6; border-color: #9ca3af; }
+.area-chip.active {
+  background: #2563eb; border-color: #2563eb; color: #fff;
+}
+
 .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; font-size: 0.9rem; }
 .filters select { padding: 6px; border-radius: 6px; border: 1px solid #ccc; }
 
@@ -77,6 +93,11 @@ hr { border: none; border-top: 1px solid #e5e7eb; margin: 16px 0; }
 .card button:disabled { background: #9ca3af; cursor: default; }
 .card button.remove { background: #ef4444; }
 
+.empty-msg {
+  background: #fff; border: 1px dashed #d1d5db; border-radius: 8px;
+  padding: 14px 12px; text-align: center; font-size: 0.83rem; color: #6b7280;
+}
+
 .actions { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
 #optimize-btn {
   padding: 12px; border: none; border-radius: 8px; cursor: pointer;
@@ -98,4 +119,12 @@ hr { border: none; border-top: 1px solid #e5e7eb; margin: 16px 0; }
   background: #f97316; color: #fff; border-radius: 50%; border: 2px solid #fff;
   text-align: center; line-height: 26px; font-weight: bold; font-size: 14px;
   box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+}
+.preview-marker {
+  background: #64748b; color: #fff; border-radius: 50%; border: 2px solid #fff;
+  text-align: center; line-height: 20px; font-weight: bold; font-size: 11px;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.25); opacity: 0.92;
+}
+.preview-marker.sight {
+  background: #0d9488;
 }
