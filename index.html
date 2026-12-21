@@ -2,12 +2,12 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>도쿄 여행 경로 추천</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
-<body>
+<body class="mobile-view-list">
   <div class="container">
     <!-- 왼쪽 사이드바 -->
     <aside class="sidebar">
@@ -130,6 +130,16 @@
     <!-- 오른쪽 지도 -->
     <main id="map"></main>
   </div>
+
+  <!-- 모바일 전용 하단 화면 전환 바 -->
+  <nav class="mobile-view-bar" id="mobile-view-bar" aria-label="모바일 화면 전환">
+    <button type="button" class="mobile-view-btn active" data-view="list">
+      📋 목록·일정 (<span id="mobile-selected-count">0</span>)
+    </button>
+    <button type="button" class="mobile-view-btn" data-view="map">
+      🗺️ 지도 보기
+    </button>
+  </nav>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="js/places.js"></script>
