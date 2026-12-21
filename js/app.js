@@ -74,11 +74,57 @@ const DAY_INFO = {
   }
 };
 
+// 취향 키워드 유사어 사전
+const SYNONYMS = {
+  야경: ["야경", "노을", "전망대", "루프탑", "밤", "네온", "도쿄타워"],
+  데이트: ["데이트", "커플", "로맨틱", "인생샷", "야경"],
+  커플: ["커플", "데이트", "로맨틱"],
+  로맨틱: ["로맨틱", "데이트", "커플", "도쿄타워", "야경"],
+  숙소: ["숙소근처", "긴자", "도보"],
+  숙소근처: ["숙소근처", "긴자", "도보", "츠키지"],
+  근처: ["숙소근처", "긴자", "도보"],
+  비: ["실내", "쇼핑", "미술관", "서점", "문구"],
+  비오는날: ["실내", "쇼핑", "미술관", "서점", "문구"],
+  겨울: ["실내", "라멘", "우동", "샤부샤부", "스키야키", "몬자야끼"],
+  추워: ["실내", "라멘", "우동", "샤부샤부", "스키야키", "몬자야끼"],
+  추성훈: ["추성훈", "연예인", "사사미카츠"],
+  유튜브: ["추성훈", "연예인"],
+  연예인: ["연예인", "추성훈"],
+  카츠: ["돈카츠", "규카츠", "치킨카츠", "사사미카츠", "카츠동", "타레카츠", "야키카츠동"],
+  돈카츠: ["돈카츠", "카츠동", "타레카츠", "야키카츠동", "치킨카츠", "사사미카츠"],
+  고기: ["고기", "우설", "규카츠", "돈카츠", "샤부샤부", "스키야키", "와규", "소고기", "카츠동"],
+  소고기: ["소고기", "규카츠", "와규", "우설", "스키야키", "샤부샤부"],
+  해산물: ["해산물", "회", "카이센동", "초밥", "우니", "성게알", "구이"],
+  회: ["회", "카이센동", "해산물", "초밥", "우니"],
+  초밥: ["초밥", "회", "카이센동", "해산물"],
+  면: ["면", "라멘", "츠케멘", "우동", "히모카와우동"],
+  라멘: ["라멘", "츠케멘", "면"],
+  몬자: ["몬자야끼", "명란모찌치즈", "크림몬자", "철판"],
+  몬자야끼: ["몬자야끼", "명란모찌치즈", "크림몬자", "철판"],
+  디즈니: ["디즈니", "테마파크", "어트랙션", "퍼레이드", "마이하마"],
+  디즈니씨: ["디즈니", "테마파크", "어트랙션", "퍼레이드", "마이하마"],
+  전통: ["전통", "사찰", "신사", "역사", "기모노", "시장"],
+  감성: ["감성", "카페", "빈티지", "산책", "문구", "사진"],
+  아침: ["아침", "시장", "신사", "사찰"],
+  점심: ["점심", "가성비", "덮밥", "우동", "돈카츠", "카이센동"],
+  저녁: ["저녁", "술안주", "야경", "데이트", "스키야키", "샤부샤부", "몬자야끼"],
+  술: ["술안주", "철판", "몬자야끼", "저녁"],
+  무료: ["무료", "공원", "정원", "산책", "신사", "가성비"],
+  산책: ["산책", "공원", "정원", "숲길", "힐링"],
+  쇼핑: ["쇼핑", "빈티지", "스트릿", "문구", "기념품", "캐릭터", "럭셔리"],
+  실내: ["실내", "쇼핑", "미술관", "서점", "전망대", "문구"],
+  사진: ["사진", "인생샷", "포토스팟", "전망대", "야경"],
+  인생샷: ["인생샷", "사진", "포토스팟", "전망대", "노을"],
+  로컬: ["현지", "시장", "타베로그"],
+  맛집: ["맛집", "타베로그", "웨이팅"]
+};
+
 const STORAGE_KEY = "tokyo_route_planner_v1";
 
 // 상태 (localStorage에 날짜별 장소 id 저장)
 let state = loadState();
 let currentZone = "all";
+let activeRecommendQuery = "";
 
 function loadState() {
   const fallback = {
@@ -143,6 +189,11 @@ function renderHotelMarker() {
 const dayTabBtns = document.querySelectorAll(".day-tab");
 const dayBannerEl = document.getElementById("day-banner");
 const startFromHotelEl = document.getElementById("start-from-hotel");
+const recommendInput = document.getElementById("recommend-input");
+const recommendBtn = document.getElementById("recommend-btn");
+const recommendClearBtn = document.getElementById("recommend-clear-btn");
+const recommendChipBtns = document.querySelectorAll(".recommend-chip");
+const recommendListEl = document.getElementById("recommend-list");
 const areaChipBtns = document.querySelectorAll(".area-chip");
 const categoryFilter = document.getElementById("category-filter");
 const tabelogFilter = document.getElementById("tabelog-filter");
@@ -185,14 +236,248 @@ function getFilteredPlaces() {
   });
 }
 
-// 4. 항공편·일정 배너 렌더링
+// 4. 취향 키워드 점수 계산 및 추천
+function scorePlaceForQuery(place, tokens) {
+  const tags = Array.isArray(place.tags) ? place.tags : [];
+  const lowerTags = tags.map((t) => t.toLowerCase());
+  const nameLower = place.name.toLowerCase();
+  const areaLower = place.area.toLowerCase();
+  const categoryLower = place.category.toLowerCase();
+  const memoLower = place.memo.toLowerCase();
+
+  let score = 0;
+  let matchedTokenCount = 0;
+  const matchedLabels = [];
+
+  const addLabel = (label) => {
+    if (!matchedLabels.includes(label) && matchedLabels.length < 3) {
+      matchedLabels.push(label);
+    }
+  };
+
+  tokens.forEach((token) => {
+    let tokenScore = 0;
+
+    // 1) 직접 태그 매칭
+    const exactTagIdx = lowerTags.findIndex((t) => t === token);
+    if (exactTagIdx >= 0) {
+      tokenScore += 5;
+      addLabel(`#${tags[exactTagIdx]}`);
+    } else {
+      const partialTagIdx =
+        token.length >= 2 ? lowerTags.findIndex((t) => t.includes(token)) : -1;
+      if (partialTagIdx >= 0) {
+        tokenScore += 3.5;
+        addLabel(`#${tags[partialTagIdx]}`);
+      }
+    }
+
+    // 2) 이름·지역·카테고리·메모 매칭
+    if (nameLower.includes(token)) {
+      tokenScore += 4;
+      addLabel(place.name);
+    }
+    if (areaLower.includes(token)) {
+      tokenScore += 3;
+      addLabel(`#${place.area}`);
+    }
+    if (categoryLower.includes(token)) {
+      tokenScore += 3;
+      addLabel(`#${place.category}`);
+    }
+    if (token.length >= 2 && memoLower.includes(token)) {
+      tokenScore += 1.5;
+    }
+
+    // 3) 유사어 매칭 (직접 매칭이 없을 때 보완)
+    if (tokenScore === 0) {
+      const syns = SYNONYMS[token] || [];
+      for (const syn of syns) {
+        if (syn === token) continue;
+        const synTagIdx = lowerTags.findIndex(
+          (t) => t === syn || (syn.length >= 2 && t.includes(syn))
+        );
+        if (synTagIdx >= 0) {
+          tokenScore += 2.2;
+          addLabel(`#${tags[synTagIdx]}`);
+          break;
+        }
+        if (
+          syn.length >= 2 &&
+          (nameLower.includes(syn) || areaLower.includes(syn) || memoLower.includes(syn))
+        ) {
+          tokenScore += 1.2;
+          addLabel(`#${syn}`);
+          break;
+        }
+      }
+    }
+
+    if (tokenScore > 0) {
+      score += tokenScore;
+      matchedTokenCount += 1;
+    }
+  });
+
+  if (score === 0) {
+    return { place, score: 0, matchedLabels: [] };
+  }
+
+  // 여러 키워드를 동시에 만족하는 장소 가산점 + 평점 동점 처리
+  const multiBonus = matchedTokenCount * 3;
+  const ratingBonus =
+    (place.google || 0) * 0.2 + (place.tabelog ? (place.tabelog - 3) * 0.5 : 0);
+
+  return {
+    place,
+    score: score + multiBonus + ratingBonus,
+    matchedLabels
+  };
+}
+
+function getRecommendedPlaces(query) {
+  const tokens = query
+    .toLowerCase()
+    .split(/[\s,·/|]+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+
+  if (tokens.length === 0) {
+    return { matchedCount: 0, items: [] };
+  }
+
+  const currentIds = state.days[state.currentDay];
+  const matchedAll = PLACES.map((p) => scorePlaceForQuery(p, tokens))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score);
+
+  const available = matchedAll.filter((entry) => !currentIds.includes(entry.place.id));
+  return {
+    matchedCount: matchedAll.length,
+    items: available.slice(0, 5)
+  };
+}
+
+function focusSinglePlace(place) {
+  map.flyTo([place.lat, place.lng], 16, { duration: 0.5 });
+
+  const currentIds = state.days[state.currentDay];
+  const popupEl = document.createElement("div");
+  popupEl.style.minWidth = "175px";
+  popupEl.innerHTML = `
+    <b>${place.name}</b> (${place.area})<br>
+    <small style="color:#4b5563;">${place.category} · 구글 ⭐${place.google}${place.tabelog ? ` | 타베로그 🍽️${place.tabelog}` : ""}</small>
+    <div style="margin:6px 0;font-size:12px;line-height:1.4;color:#374151;">${place.memo}</div>
+  `;
+
+  if (!currentIds.includes(place.id)) {
+    const addBtn = document.createElement("button");
+    addBtn.textContent = `Day ${state.currentDay}에 담기`;
+    addBtn.style.cssText =
+      "width:100%;padding:6px 8px;border:none;border-radius:6px;background:#4f46e5;color:#fff;font-size:12px;font-weight:bold;cursor:pointer;";
+    addBtn.addEventListener("click", () => {
+      if (!state.days[state.currentDay].includes(place.id)) {
+        state.days[state.currentDay].push(place.id);
+        saveState();
+        map.closePopup();
+        renderAll({ fitRoute: false });
+      }
+    });
+    popupEl.appendChild(addBtn);
+  }
+
+  L.popup().setLatLng([place.lat, place.lng]).setContent(popupEl).openOn(map);
+}
+
+function renderRecommendations() {
+  recommendChipBtns.forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.query === activeRecommendQuery);
+  });
+
+  if (!activeRecommendQuery) {
+    recommendListEl.classList.add("hidden");
+    recommendClearBtn.classList.add("hidden");
+    recommendListEl.innerHTML = "";
+    return;
+  }
+
+  recommendListEl.classList.remove("hidden");
+  recommendClearBtn.classList.remove("hidden");
+  recommendListEl.innerHTML = "";
+
+  const { matchedCount, items } = getRecommendedPlaces(activeRecommendQuery);
+
+  if (matchedCount === 0) {
+    const emptyLi = document.createElement("li");
+    emptyLi.className = "empty-msg";
+    emptyLi.textContent =
+      "딱 맞는 키워드를 못 찾았어요. 예: 야경, 데이트, 돈카츠, 몬자야끼, 실내, 숙소근처";
+    recommendListEl.appendChild(emptyLi);
+    return;
+  }
+
+  if (items.length === 0) {
+    const emptyLi = document.createElement("li");
+    emptyLi.className = "empty-msg";
+    emptyLi.textContent = `조건에 맞는 곳은 이미 Day ${state.currentDay} 일정에 다 담겼어요!`;
+    recommendListEl.appendChild(emptyLi);
+    return;
+  }
+
+  items.forEach(({ place, matchedLabels }) => {
+    const li = document.createElement("li");
+    li.className = "card recommend-card";
+    const matchText = matchedLabels.length > 0 ? matchedLabels.join(" ") : "";
+    li.innerHTML = `
+      <div class="card-info">
+        <strong>${place.name}</strong> (${place.area})
+        <small>${place.category} | 구글 ⭐${place.google} ${place.tabelog ? `| 타베로그 🍽️${place.tabelog}` : ""}</small>
+        ${matchText ? `<span class="recommend-match">${matchText}</span>` : ""}
+      </div>
+      <div class="recommend-card-actions">
+        <button type="button" class="add-btn">담기</button>
+        <button type="button" class="locate-btn">위치</button>
+      </div>
+    `;
+    li.querySelector(".add-btn").addEventListener("click", () => {
+      if (!state.days[state.currentDay].includes(place.id)) {
+        state.days[state.currentDay].push(place.id);
+        saveState();
+        renderAll({ fitRoute: false });
+      }
+    });
+    li.querySelector(".locate-btn").addEventListener("click", () => {
+      focusSinglePlace(place);
+    });
+    recommendListEl.appendChild(li);
+  });
+}
+
+function runRecommend(rawQuery) {
+  const trimmed = rawQuery.trim();
+  if (!trimmed) {
+    clearRecommendations();
+    return;
+  }
+  activeRecommendQuery = trimmed;
+  recommendInput.value = trimmed;
+  renderRecommendations();
+}
+
+function clearRecommendations() {
+  activeRecommendQuery = "";
+  recommendInput.value = "";
+  renderRecommendations();
+}
+
+// 5. 항공편·일정 배너 렌더링
 function renderDayBanner() {
   const info = DAY_INFO[state.currentDay];
   dayBannerEl.className = `day-banner ${info.type}`.trim();
   dayBannerEl.innerHTML = `<strong>${info.title}</strong>${info.desc}`;
 }
 
-// 5. 장소 목록 렌더링
+// 6. 장소 목록 렌더링
 function renderPlaceList(filtered) {
   const currentIds = state.days[state.currentDay];
   filteredCountEl.textContent = filtered.length;
@@ -229,7 +514,7 @@ function renderPlaceList(filtered) {
   });
 }
 
-// 6. 아직 담지 않은 지역 장소 미리보기 핀 렌더링
+// 7. 아직 담지 않은 지역 장소 미리보기 핀 렌더링
 function renderPreviewMarkers(filtered) {
   previewLayer.clearLayers();
   const currentIds = state.days[state.currentDay];
@@ -272,7 +557,7 @@ function renderPreviewMarkers(filtered) {
   });
 }
 
-// 7. 선택한 지역으로 지도 이동
+// 8. 선택한 지역으로 지도 이동
 function focusMapOnZone(zone) {
   if (zone === "all") {
     const places = getSelectedPlaces();
@@ -295,7 +580,7 @@ function focusMapOnZone(zone) {
   }
 }
 
-// 8. 현재 Day 일정 렌더링
+// 9. 현재 Day 일정 렌더링
 function renderSelectedList() {
   const places = getSelectedPlaces();
   currentDayLabelEl.textContent = DAY_INFO[state.currentDay].label;
@@ -333,7 +618,7 @@ function renderSelectedList() {
   });
 }
 
-// 9. 최적 경로 알고리즘
+// 10. 최적 경로 알고리즘
 function optimizeRoute() {
   const places = getSelectedPlaces();
   const minCount = state.startFromHotel ? 1 : 2;
@@ -368,7 +653,7 @@ function optimizeRoute() {
   renderAll({ fitRoute: true });
 }
 
-// 10. 지도에 현재 Day 경로 표시 & 구글 지도 링크 갱신
+// 11. 지도에 현재 Day 경로 표시 & 구글 지도 링크 갱신
 function updateRouteDisplay(fitRoute = true) {
   routeLayer.clearLayers();
   const places = getSelectedPlaces();
@@ -407,7 +692,7 @@ function updateRouteDisplay(fitRoute = true) {
   }
 }
 
-// 11. 구글 지도 다중 경유지 대중교통 링크 생성
+// 12. 구글 지도 다중 경유지 대중교통 링크 생성
 function updateGoogleMapsLink(route) {
   const origin = `${route[0].lat},${route[0].lng}`;
   const destination = `${route[route.length - 1].lat},${route[route.length - 1].lng}`;
@@ -442,6 +727,7 @@ function updateFilterView() {
 function renderAll({ fitRoute = true } = {}) {
   syncTabUI();
   renderDayBanner();
+  renderRecommendations();
   updateFilterView();
   renderSelectedList();
   updateRouteDisplay(fitRoute);
@@ -453,6 +739,29 @@ dayTabBtns.forEach((btn) => {
     state.currentDay = Number(btn.dataset.day);
     saveState();
     renderAll({ fitRoute: true });
+  });
+});
+
+recommendBtn.addEventListener("click", () => {
+  runRecommend(recommendInput.value);
+});
+
+recommendInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    runRecommend(recommendInput.value);
+  }
+});
+
+recommendClearBtn.addEventListener("click", clearRecommendations);
+
+recommendChipBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const query = btn.dataset.query;
+    if (activeRecommendQuery === query) {
+      clearRecommendations();
+    } else {
+      runRecommend(query);
+    }
   });
 });
 
