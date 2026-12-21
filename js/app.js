@@ -1,4 +1,4 @@
-// 0. 숙소(출발지) 및 날짜별 항공편 안내 정보
+// 0. 숙소(출발지), 지역 권역, 날짜별 항공편 안내 정보
 const HOTEL = {
   id: "hotel",
   name: "호텔 무스 긴자 메이테츠",
@@ -6,6 +6,45 @@ const HOTEL = {
   lat: 35.6686,
   lng: 139.7647,
   memo: "숙소(출발지) · 7 Chome-12-9 Ginza, Chuo City"
+};
+
+const ZONES = {
+  all: {
+    label: "전체",
+    areas: null,
+    center: [HOTEL.lat, HOTEL.lng],
+    zoom: 12
+  },
+  ginza: {
+    label: "긴자·츠키지·츠키시마",
+    areas: ["긴자", "츠키지", "츠키시마", "신바시"],
+    center: [35.6675, 139.7720],
+    zoom: 14
+  },
+  shibuya: {
+    label: "시부야·하라주쿠·오모테산도",
+    areas: ["시부야", "하라주쿠", "오모테산도", "메이지진구"],
+    center: [35.6645, 139.7050],
+    zoom: 14
+  },
+  shinjuku_roppongi: {
+    label: "신주쿠·롯폰기",
+    areas: ["신주쿠", "롯폰기"],
+    center: [35.6770, 139.7140],
+    zoom: 13
+  },
+  asakusa: {
+    label: "아사쿠사·스카이트리",
+    areas: ["아사쿠사", "스미다", "스카이트리", "오시아게"],
+    center: [35.7125, 139.8035],
+    zoom: 14
+  },
+  tokyo_nihonbashi: {
+    label: "도쿄역·니혼바시",
+    areas: ["도쿄역", "니혼바시", "마루노우치"],
+    center: [35.6831, 139.7731],
+    zoom: 15
+  }
 };
 
 const DAY_INFO = {
@@ -39,6 +78,7 @@ const STORAGE_KEY = "tokyo_route_planner_v1";
 
 // 상태 (localStorage에 날짜별 장소 id 저장)
 let state = loadState();
+let currentZone = "all";
 
 function loadState() {
   const fallback = {
@@ -81,8 +121,10 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution: "&copy; OpenStreetMap contributors"
 }).addTo(map);
 
-const hotelLayer = L.layerGroup().addTo(map);
+// 레이어 순서: 미리보기 핀(아래) → 내 일정 경로(중간) → 호텔 핀(위)
+const previewLayer = L.layerGroup().addTo(map);
 const routeLayer = L.layerGroup().addTo(map);
+const hotelLayer = L.layerGroup().addTo(map);
 
 function renderHotelMarker() {
   hotelLayer.clearLayers();
@@ -92,7 +134,7 @@ function renderHotelMarker() {
     iconSize: [30, 30],
     iconAnchor: [15, 15]
   });
-  L.marker([HOTEL.lat, HOTEL.lng], { icon })
+  L.marker([HOTEL.lat, HOTEL.lng], { icon, zIndexOffset: 1000 })
     .bindPopup(`<b>🏨 ${HOTEL.name}</b><br>${HOTEL.memo}`)
     .addTo(hotelLayer);
 }
@@ -101,9 +143,11 @@ function renderHotelMarker() {
 const dayTabBtns = document.querySelectorAll(".day-tab");
 const dayBannerEl = document.getElementById("day-banner");
 const startFromHotelEl = document.getElementById("start-from-hotel");
+const areaChipBtns = document.querySelectorAll(".area-chip");
 const categoryFilter = document.getElementById("category-filter");
 const tabelogFilter = document.getElementById("tabelog-filter");
 const googleFilter = document.getElementById("google-filter");
+const filteredCountEl = document.getElementById("filtered-count");
 const placeListEl = document.getElementById("place-list");
 const currentDayLabelEl = document.getElementById("current-day-label");
 const selectedListEl = document.getElementById("selected-list");
@@ -125,28 +169,43 @@ function getDistance(p1, p2) {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-// 3. 항공편·일정 배너 렌더링
+// 3. 지역 + 카테고리 + 평점 조건으로 장소 걸러내기
+function getFilteredPlaces() {
+  const cat = categoryFilter.value;
+  const onlyTabelog = tabelogFilter.checked;
+  const onlyGoogle = googleFilter.checked;
+  const zoneAreas = ZONES[currentZone]?.areas || null;
+
+  return PLACES.filter((p) => {
+    if (zoneAreas && !zoneAreas.includes(p.area)) return false;
+    if (cat !== "all" && p.category !== cat) return false;
+    if (onlyTabelog && (!p.tabelog || p.tabelog < 3.5)) return false;
+    if (onlyGoogle && (!p.google || p.google < 4.5)) return false;
+    return true;
+  });
+}
+
+// 4. 항공편·일정 배너 렌더링
 function renderDayBanner() {
   const info = DAY_INFO[state.currentDay];
   dayBannerEl.className = `day-banner ${info.type}`.trim();
   dayBannerEl.innerHTML = `<strong>${info.title}</strong>${info.desc}`;
 }
 
-// 4. 장소 목록 렌더링
-function renderPlaceList() {
-  const cat = categoryFilter.value;
-  const onlyTabelog = tabelogFilter.checked;
-  const onlyGoogle = googleFilter.checked;
+// 5. 장소 목록 렌더링
+function renderPlaceList(filtered) {
   const currentIds = state.days[state.currentDay];
-
-  const filtered = PLACES.filter((p) => {
-    if (cat !== "all" && p.category !== cat) return false;
-    if (onlyTabelog && (!p.tabelog || p.tabelog < 3.5)) return false;
-    if (onlyGoogle && (!p.google || p.google < 4.5)) return false;
-    return true;
-  });
-
+  filteredCountEl.textContent = filtered.length;
   placeListEl.innerHTML = "";
+
+  if (filtered.length === 0) {
+    const emptyLi = document.createElement("li");
+    emptyLi.className = "empty-msg";
+    emptyLi.innerHTML = "조건에 맞는 장소가 아직 없어요.<br>다른 지역이나 필터를 선택해 보세요!";
+    placeListEl.appendChild(emptyLi);
+    return;
+  }
+
   filtered.forEach((place) => {
     const isSelected = currentIds.includes(place.id);
     const li = document.createElement("li");
@@ -154,7 +213,7 @@ function renderPlaceList() {
     li.innerHTML = `
       <div class="card-info">
         <strong>${place.name}</strong> (${place.area})
-        <small>구글 ⭐${place.google} ${place.tabelog ? `| 타베로그 🍽️${place.tabelog}` : ""}</small>
+        <small>${place.category} | 구글 ⭐${place.google} ${place.tabelog ? `| 타베로그 🍽️${place.tabelog}` : ""}</small>
         <small style="margin-top: 6px; color: #374151; line-height: 1.4;">💬 ${place.memo}</small>
       </div>
       <button ${isSelected ? "disabled" : ""}>${isSelected ? "담김" : "담기"}</button>
@@ -163,14 +222,80 @@ function renderPlaceList() {
       if (!state.days[state.currentDay].includes(place.id)) {
         state.days[state.currentDay].push(place.id);
         saveState();
-        renderAll();
+        renderAll({ fitRoute: false });
       }
     });
     placeListEl.appendChild(li);
   });
 }
 
-// 5. 현재 Day 일정 렌더링
+// 6. 아직 담지 않은 지역 장소 미리보기 핀 렌더링
+function renderPreviewMarkers(filtered) {
+  previewLayer.clearLayers();
+  const currentIds = state.days[state.currentDay];
+
+  filtered.forEach((place) => {
+    if (currentIds.includes(place.id)) return;
+
+    const isSight = place.category === "관광지";
+    const icon = L.divIcon({
+      className: isSight ? "preview-marker sight" : "preview-marker",
+      html: isSight ? "관" : "맛",
+      iconSize: [24, 24],
+      iconAnchor: [12, 12]
+    });
+
+    const popupEl = document.createElement("div");
+    popupEl.style.minWidth = "170px";
+    popupEl.innerHTML = `
+      <b>${place.name}</b> (${place.area})<br>
+      <small style="color:#4b5563;">${place.category} · 구글 ⭐${place.google}${place.tabelog ? ` | 타베로그 🍽️${place.tabelog}` : ""}</small>
+      <div style="margin:6px 0;font-size:12px;line-height:1.4;color:#374151;">${place.memo}</div>
+    `;
+
+    const addBtn = document.createElement("button");
+    addBtn.textContent = `Day ${state.currentDay}에 담기`;
+    addBtn.style.cssText =
+      "width:100%;padding:6px 8px;border:none;border-radius:6px;background:#2563eb;color:#fff;font-size:12px;font-weight:bold;cursor:pointer;";
+    addBtn.addEventListener("click", () => {
+      if (!state.days[state.currentDay].includes(place.id)) {
+        state.days[state.currentDay].push(place.id);
+        saveState();
+        renderAll({ fitRoute: false });
+      }
+    });
+    popupEl.appendChild(addBtn);
+
+    L.marker([place.lat, place.lng], { icon, zIndexOffset: 0 })
+      .bindPopup(popupEl)
+      .addTo(previewLayer);
+  });
+}
+
+// 7. 선택한 지역으로 지도 이동
+function focusMapOnZone(zone) {
+  if (zone === "all") {
+    const places = getSelectedPlaces();
+    const fullRoute = state.startFromHotel ? [HOTEL, ...places] : [...places];
+    if (fullRoute.length >= 2) {
+      const bounds = L.latLngBounds(fullRoute.map((p) => [p.lat, p.lng]));
+      map.flyToBounds(bounds, { padding: [45, 45], maxZoom: 15, duration: 0.6 });
+    } else {
+      map.flyTo([HOTEL.lat, HOTEL.lng], 12, { duration: 0.6 });
+    }
+    return;
+  }
+
+  const filtered = getFilteredPlaces();
+  if (filtered.length > 0) {
+    const bounds = L.latLngBounds(filtered.map((p) => [p.lat, p.lng]));
+    map.flyToBounds(bounds, { padding: [60, 60], maxZoom: 15, duration: 0.6 });
+  } else if (ZONES[zone]) {
+    map.flyTo(ZONES[zone].center, ZONES[zone].zoom, { duration: 0.6 });
+  }
+}
+
+// 8. 현재 Day 일정 렌더링
 function renderSelectedList() {
   const places = getSelectedPlaces();
   currentDayLabelEl.textContent = DAY_INFO[state.currentDay].label;
@@ -202,13 +327,13 @@ function renderSelectedList() {
     li.querySelector("button").addEventListener("click", () => {
       state.days[state.currentDay] = state.days[state.currentDay].filter((id) => id !== place.id);
       saveState();
-      renderAll();
+      renderAll({ fitRoute: false });
     });
     selectedListEl.appendChild(li);
   });
 }
 
-// 6. 최적 경로 알고리즘
+// 9. 최적 경로 알고리즘
 function optimizeRoute() {
   const places = getSelectedPlaces();
   const minCount = state.startFromHotel ? 1 : 2;
@@ -240,11 +365,11 @@ function optimizeRoute() {
 
   state.days[state.currentDay] = ordered.map((p) => p.id);
   saveState();
-  renderAll();
+  renderAll({ fitRoute: true });
 }
 
-// 7. 지도에 현재 Day 경로 표시 & 구글 지도 링크 갱신
-function updateRouteDisplay() {
+// 10. 지도에 현재 Day 경로 표시 & 구글 지도 링크 갱신
+function updateRouteDisplay(fitRoute = true) {
   routeLayer.clearLayers();
   const places = getSelectedPlaces();
   const fullRoute = state.startFromHotel ? [HOTEL, ...places] : [...places];
@@ -258,7 +383,7 @@ function updateRouteDisplay() {
       iconSize: [28, 28],
       iconAnchor: [14, 14]
     });
-    L.marker([p.lat, p.lng], { icon })
+    L.marker([p.lat, p.lng], { icon, zIndexOffset: 500 })
       .bindPopup(`<b>${idx + 1}. ${p.name}</b><br>${p.memo}`)
       .addTo(routeLayer);
   });
@@ -266,19 +391,23 @@ function updateRouteDisplay() {
   if (fullRoute.length >= 2) {
     const lineCoords = fullRoute.map((p) => [p.lat, p.lng]);
     const polyline = L.polyline(lineCoords, { color: "#2563eb", weight: 4 }).addTo(routeLayer);
-    map.fitBounds(polyline.getBounds(), { padding: [45, 45] });
+    if (fitRoute) {
+      map.fitBounds(polyline.getBounds(), { padding: [45, 45] });
+    }
     updateGoogleMapsLink(fullRoute);
   } else {
     googleMapsLink.classList.add("hidden");
-    if (stopLatLngs.length === 1) {
-      map.setView(stopLatLngs[0], 13);
-    } else {
-      map.setView([HOTEL.lat, HOTEL.lng], 12);
+    if (fitRoute) {
+      if (stopLatLngs.length === 1) {
+        map.setView(stopLatLngs[0], 13);
+      } else {
+        map.setView([HOTEL.lat, HOTEL.lng], 12);
+      }
     }
   }
 }
 
-// 8. 구글 지도 다중 경유지 대중교통 링크 생성
+// 11. 구글 지도 다중 경유지 대중교통 링크 생성
 function updateGoogleMapsLink(route) {
   const origin = `${route[0].lat},${route[0].lng}`;
   const destination = `${route[route.length - 1].lat},${route[route.length - 1].lng}`;
@@ -298,15 +427,24 @@ function syncTabUI() {
   dayTabBtns.forEach((btn) => {
     btn.classList.toggle("active", Number(btn.dataset.day) === state.currentDay);
   });
+  areaChipBtns.forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.zone === currentZone);
+  });
   startFromHotelEl.checked = state.startFromHotel;
 }
 
-function renderAll() {
+function updateFilterView() {
+  const filtered = getFilteredPlaces();
+  renderPlaceList(filtered);
+  renderPreviewMarkers(filtered);
+}
+
+function renderAll({ fitRoute = true } = {}) {
   syncTabUI();
   renderDayBanner();
-  renderPlaceList();
+  updateFilterView();
   renderSelectedList();
-  updateRouteDisplay();
+  updateRouteDisplay(fitRoute);
 }
 
 // 이벤트 연결
@@ -314,14 +452,23 @@ dayTabBtns.forEach((btn) => {
   btn.addEventListener("click", () => {
     state.currentDay = Number(btn.dataset.day);
     saveState();
-    renderAll();
+    renderAll({ fitRoute: true });
+  });
+});
+
+areaChipBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    currentZone = btn.dataset.zone;
+    syncTabUI();
+    updateFilterView();
+    focusMapOnZone(currentZone);
   });
 });
 
 startFromHotelEl.addEventListener("change", () => {
   state.startFromHotel = startFromHotelEl.checked;
   saveState();
-  renderAll();
+  renderAll({ fitRoute: false });
 });
 
 clearDayBtn.addEventListener("click", () => {
@@ -329,14 +476,14 @@ clearDayBtn.addEventListener("click", () => {
   if (confirm(`${DAY_INFO[state.currentDay].label} 일정을 모두 비울까요?`)) {
     state.days[state.currentDay] = [];
     saveState();
-    renderAll();
+    renderAll({ fitRoute: false });
   }
 });
 
 [categoryFilter, tabelogFilter, googleFilter].forEach((el) =>
-  el.addEventListener("change", renderPlaceList)
+  el.addEventListener("change", updateFilterView)
 );
 optimizeBtn.addEventListener("click", optimizeRoute);
 
 renderHotelMarker();
-renderAll();
+renderAll({ fitRoute: true });
