@@ -124,12 +124,19 @@
       <div class="actions">
         <button id="optimize-btn">최적 경로 추천</button>
         <a id="google-maps-link" href="#" target="_blank" rel="noopener" class="hidden">구글 지도에서 대중교통 길찾기 ↗</a>
+        <div class="share-actions">
+          <button type="button" id="copy-link-btn" class="share-btn">🔗 일정 링크 복사</button>
+          <button type="button" id="copy-text-btn" class="share-btn kakao">💬 카톡용 복사</button>
+        </div>
       </div>
     </aside>
 
     <!-- 오른쪽 지도 -->
     <main id="map"></main>
   </div>
+
+  <!-- 복사 완료 알림 토스트 -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <!-- 모바일 전용 하단 화면 전환 바 -->
   <nav class="mobile-view-bar" id="mobile-view-bar" aria-label="모바일 화면 전환">
