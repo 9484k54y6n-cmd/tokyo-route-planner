@@ -185,6 +185,110 @@ hr { border: none; border-top: 1px solid #e5e7eb; margin: 16px 0; }
 .card button:disabled { background: #9ca3af; cursor: default; }
 .card button.remove { background: #ef4444; }
 
+/* 내 일정 카드 (순서 변경 · Day 이동 · 메모) */
+.card.selected-card {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.selected-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.selected-card-top .card-info {
+  flex: 1;
+  min-width: 0;
+}
+.selected-card-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.card button.order-btn {
+  margin-left: 0;
+  padding: 4px 7px;
+  background: #e5e7eb;
+  color: #374151;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.card button.order-btn:hover:not(:disabled) {
+  background: #d1d5db;
+}
+.card button.order-btn:disabled {
+  background: #f3f4f6;
+  color: #9ca3af;
+}
+.move-day-select {
+  padding: 4px 5px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #f9fafb;
+  color: #374151;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.card button.remove.compact {
+  margin-left: 0;
+  padding: 4px 8px;
+  font-size: 0.75rem;
+}
+.note-input {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  background: #f9fafb;
+  font-size: 0.79rem;
+  color: #1f2937;
+  transition: border-color 0.15s, background 0.15s;
+}
+.note-input:focus {
+  outline: none;
+  border-color: #2563eb;
+  background: #fff;
+}
+
+/* 구간별 대중교통 연결 줄 (A -> B) */
+.leg-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 6px;
+  margin: -2px 0;
+  font-size: 0.74rem;
+  color: #6b7280;
+}
+.leg-dist {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+}
+.leg-transit-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #047857;
+  font-weight: 700;
+  font-size: 0.74rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.leg-transit-link:hover {
+  background: #d1fae5;
+}
+
 .empty-msg {
   background: #fff; border: 1px dashed #d1d5db; border-radius: 8px;
   padding: 14px 12px; text-align: center; font-size: 0.83rem; color: #6b7280;
@@ -317,6 +421,7 @@ hr { border: none; border-top: 1px solid #e5e7eb; margin: 16px 0; }
   /* iOS 사파리 입력창 터치 시 자동 확대 방지 */
   #search-input,
   #recommend-input,
+  .note-input,
   .filters select {
     font-size: 16px;
   }
@@ -324,6 +429,21 @@ hr { border: none; border-top: 1px solid #e5e7eb; margin: 16px 0; }
   .card button {
     padding: 8px 12px;
     font-size: 0.84rem;
+  }
+
+  .card button.order-btn {
+    padding: 6px 9px;
+    font-size: 0.82rem;
+  }
+
+  .move-day-select {
+    padding: 6px 6px;
+    font-size: 0.8rem;
+  }
+
+  .card button.remove.compact {
+    padding: 6px 9px;
+    font-size: 0.8rem;
   }
 
   /* 하단 고정 전환 바 */
