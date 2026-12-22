@@ -146,6 +146,33 @@ let activeRecommendQuery = "";
 let currentMobileView = "list";
 let toastTimer = null;
 
+function getNoteKey(day, placeId) {
+  return `${day}_${placeId}`;
+}
+
+function getPlaceNote(day, placeId) {
+  return (state.notes && state.notes[getNoteKey(day, placeId)]) || "";
+}
+
+function setPlaceNote(day, placeId, text) {
+  if (!state.notes) state.notes = {};
+  const key = getNoteKey(day, placeId);
+  const trimmed = text.trim();
+  if (trimmed) {
+    state.notes[key] = text;
+  } else {
+    delete state.notes[key];
+  }
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 function parseSharedUrlState() {
   const params = new URLSearchParams(window.location.search);
   const planParam = params.get("plan");
@@ -169,7 +196,24 @@ function parseSharedUrlState() {
   const hotelParam = params.get("h");
   const startFromHotel = hotelParam === "0" ? false : true;
 
-  return { currentDay, startFromHotel, days };
+  const notes = {};
+  const notesParam = params.get("n");
+  if (notesParam) {
+    try {
+      const parsedNotes = JSON.parse(notesParam);
+      if (parsedNotes && typeof parsedNotes === "object") {
+        Object.entries(parsedNotes).forEach(([k, v]) => {
+          if (typeof v === "string" && v.trim()) {
+            notes[k] = v;
+          }
+        });
+      }
+    } catch {
+      // 메모 파싱 실패 시 무시
+    }
+  }
+
+  return { currentDay, startFromHotel, days, notes };
 }
 
 function loadState() {
@@ -177,7 +221,6 @@ function loadState() {
   if (shared) {
     loadedFromSharedUrl = true;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(shared));
-    // 새로고침 시 편집 내용이 덮어씌워지지 않도록 주소창 파라미터 정리
     if (window.history && window.history.replaceState) {
       window.history.replaceState({}, document.title, window.location.pathname);
     }
@@ -187,7 +230,8 @@ function loadState() {
   const fallback = {
     currentDay: 1,
     startFromHotel: true,
-    days: { 1: [], 2: [], 3: [], 4: [] }
+    days: { 1: [], 2: [], 3: [], 4: [] },
+    notes: {}
   };
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
@@ -201,7 +245,8 @@ function loadState() {
         2: Array.isArray(parsed.days?.[2]) ? parsed.days[2] : [],
         3: Array.isArray(parsed.days?.[3]) ? parsed.days[3] : [],
         4: Array.isArray(parsed.days?.[4]) ? parsed.days[4] : []
-      }
+      },
+      notes: parsed.notes && typeof parsed.notes === "object" ? parsed.notes : {}
     };
   } catch {
     return fallback;
@@ -235,6 +280,19 @@ function buildGoogleMapsRouteUrl(route) {
   let url = `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}&travelmode=transit`;
   if (waypoints) url += `&waypoints=${encodeURIComponent(waypoints)}`;
   return url;
+}
+
+function buildLegTransitUrl(from, to) {
+  const origin = `${from.lat},${from.lng}`;
+  const destination = `${to.lat},${to.lng}`;
+  return `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}&travelmode=transit`;
+}
+
+function formatDistanceLabel(km) {
+  if (km < 1) {
+    return `약 ${Math.round(km * 1000)}m`;
+  }
+  return `약 ${km.toFixed(1)}km`;
 }
 
 function getPreviewMarkerMeta(category) {
@@ -341,7 +399,7 @@ async function copyToClipboard(text) {
   return ok;
 }
 
-// 공유 URL 생성
+// 공유 URL 생성 (일정 + 메모 포함)
 function buildShareUrl() {
   const planStr = [1, 2, 3, 4]
     .map((day) => (state.days[day] || []).join(","))
@@ -351,10 +409,24 @@ function buildShareUrl() {
   params.set("plan", planStr);
   params.set("h", state.startFromHotel ? "1" : "0");
   params.set("d", String(state.currentDay));
+
+  const activeNotes = {};
+  [1, 2, 3, 4].forEach((day) => {
+    (state.days[day] || []).forEach((id) => {
+      const note = getPlaceNote(day, id).trim();
+      if (note) {
+        activeNotes[getNoteKey(day, id)] = note;
+      }
+    });
+  });
+  if (Object.keys(activeNotes).length > 0) {
+    params.set("n", JSON.stringify(activeNotes));
+  }
+
   return `${base}?${params.toString()}`;
 }
 
-// 카톡 공유용 일정 텍스트 생성
+// 카톡 공유용 일정 텍스트 생성 (메모 포함)
 function buildKakaoScheduleText() {
   const totalCount = [1, 2, 3, 4].reduce(
     (sum, day) => sum + (state.days[day]?.length || 0),
@@ -382,6 +454,10 @@ function buildKakaoScheduleText() {
     }
     places.forEach((p, idx) => {
       lines.push(`${idx + 1}. ${p.name} (${p.area} · ${p.category})`);
+      const note = getPlaceNote(day, p.id).trim();
+      if (note) {
+        lines.push(`   📝 ${note}`);
+      }
     });
 
     const fullRoute = state.startFromHotel ? [HOTEL, ...places] : [...places];
@@ -878,7 +954,61 @@ function focusMapOnSearchResults(filtered) {
   }
 }
 
-// 9. 현재 Day 일정 렌더링
+// 9. 일정 순서 변경 (↑ / ↓) 및 다른 Day로 이동
+function movePlaceOrder(idx, delta) {
+  const list = state.days[state.currentDay];
+  const targetIdx = idx + delta;
+  if (targetIdx < 0 || targetIdx >= list.length) return;
+
+  const temp = list[idx];
+  list[idx] = list[targetIdx];
+  list[targetIdx] = temp;
+  saveState();
+  renderAll({ fitRoute: false });
+}
+
+function movePlaceToDay(place, targetDay) {
+  const fromDay = state.currentDay;
+  if (targetDay === fromDay) return;
+
+  state.days[fromDay] = state.days[fromDay].filter((id) => id !== place.id);
+  const alreadyInTarget = state.days[targetDay].includes(place.id);
+  if (!alreadyInTarget) {
+    state.days[targetDay].push(place.id);
+  }
+
+  const prevNote = getPlaceNote(fromDay, place.id);
+  if (prevNote) {
+    if (!getPlaceNote(targetDay, place.id)) {
+      setPlaceNote(targetDay, place.id, prevNote);
+    }
+    setPlaceNote(fromDay, place.id, "");
+  }
+
+  saveState();
+  renderAll({ fitRoute: false });
+  showToast(
+    alreadyInTarget
+      ? `'${place.name}'은 이미 Day ${targetDay}에 있어 현재 일정에서 뺐어요.`
+      : `'${place.name}'을 Day ${targetDay}로 옮겼어요.`
+  );
+}
+
+// 9-1. 구간별 대중교통 연결 줄 생성 (A -> B)
+function createLegRow(from, to) {
+  const distKm = getDistance(from, to);
+  const li = document.createElement("li");
+  li.className = "leg-row";
+  li.innerHTML = `
+    <span class="leg-dist">↓ 직선 ${formatDistanceLabel(distKm)}</span>
+    <a class="leg-transit-link" href="${buildLegTransitUrl(from, to)}" target="_blank" rel="noopener">
+      🚇 대중교통 ↗
+    </a>
+  `;
+  return li;
+}
+
+// 9-2. 현재 Day 일정 렌더링 (순서 변경 · Day 이동 · 구간 길찾기 · 시간/예약 메모)
 function renderSelectedList() {
   const places = getSelectedPlaces();
   currentDayLabelEl.textContent = DAY_INFO[state.currentDay].label;
@@ -901,20 +1031,60 @@ function renderSelectedList() {
   }
 
   places.forEach((place, idx) => {
+    const prevStop = idx === 0 ? (state.startFromHotel ? HOTEL : null) : places[idx - 1];
+    if (prevStop) {
+      selectedListEl.appendChild(createLegRow(prevStop, place));
+    }
+
     const li = document.createElement("li");
-    li.className = "card";
+    li.className = "card selected-card";
+
+    const dayOptions = [1, 2, 3, 4]
+      .map(
+        (d) =>
+          `<option value="${d}" ${d === state.currentDay ? "selected" : ""}>Day ${d}</option>`
+      )
+      .join("");
+
     li.innerHTML = `
-      <div class="card-info">
-        <strong>${idx + 1}. ${place.name}</strong>
-        <small>${place.area} · ${place.category}</small>
+      <div class="selected-card-top">
+        <div class="card-info">
+          <strong>${idx + 1}. ${place.name}</strong>
+          <small>${place.area} · ${place.category}</small>
+        </div>
+        <div class="selected-card-controls">
+          <button type="button" class="order-btn up-btn" aria-label="위로 이동" ${idx === 0 ? "disabled" : ""}>↑</button>
+          <button type="button" class="order-btn down-btn" aria-label="아래로 이동" ${idx === places.length - 1 ? "disabled" : ""}>↓</button>
+          <select class="move-day-select" aria-label="다른 날짜로 이동">${dayOptions}</select>
+          <button type="button" class="remove compact">삭제</button>
+        </div>
       </div>
-      <button class="remove">삭제</button>
+      <input
+        type="text"
+        class="note-input"
+        placeholder="시간·예약 메모 (예: 17:30 시부야 스카이 예약)"
+      />
     `;
-    li.querySelector("button").addEventListener("click", () => {
+
+    const noteInput = li.querySelector(".note-input");
+    noteInput.value = getPlaceNote(state.currentDay, place.id);
+    noteInput.addEventListener("input", () => {
+      setPlaceNote(state.currentDay, place.id, noteInput.value);
+      saveState();
+    });
+
+    li.querySelector(".up-btn").addEventListener("click", () => movePlaceOrder(idx, -1));
+    li.querySelector(".down-btn").addEventListener("click", () => movePlaceOrder(idx, 1));
+    li.querySelector(".move-day-select").addEventListener("change", (e) => {
+      movePlaceToDay(place, Number(e.target.value));
+    });
+    li.querySelector(".remove").addEventListener("click", () => {
       state.days[state.currentDay] = state.days[state.currentDay].filter((id) => id !== place.id);
+      setPlaceNote(state.currentDay, place.id, "");
       saveState();
       renderAll({ fitRoute: false });
     });
+
     selectedListEl.appendChild(li);
   });
 }
@@ -975,8 +1145,12 @@ function updateRouteDisplay(fitRoute = true) {
       iconSize: [28, 28],
       iconAnchor: [14, 14]
     });
+    const userNote = getPlaceNote(state.currentDay, p.id).trim();
+    const noteHtml = userNote
+      ? `<div style="margin-top:4px;padding:4px 6px;border-radius:4px;background:#fef3c7;color:#92400e;font-size:12px;">📝 ${escapeHtml(userNote)}</div>`
+      : "";
     L.marker([p.lat, p.lng], { icon, zIndexOffset: 500 })
-      .bindPopup(`<b>${idx + 1}. ${p.name}</b><br>${p.memo}`)
+      .bindPopup(`<b>${idx + 1}. ${p.name}</b><br>${p.memo}${noteHtml}`)
       .addTo(routeLayer);
   });
 
@@ -1120,6 +1294,7 @@ startFromHotelEl.addEventListener("change", () => {
 clearDayBtn.addEventListener("click", () => {
   if (state.days[state.currentDay].length === 0) return;
   if (confirm(`${DAY_INFO[state.currentDay].label} 일정을 모두 비울까요?`)) {
+    state.days[state.currentDay].forEach((id) => setPlaceNote(state.currentDay, id, ""));
     state.days[state.currentDay] = [];
     saveState();
     renderAll({ fitRoute: false });
