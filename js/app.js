@@ -1,11 +1,11 @@
-// 0. 숙소(출발지), 지역 권역, 날짜별 항공편 안내 정보
+// 0. 출발 기준점(숙소 상세 정보 비공개), 지역 권역, 일정 안내 정보
 const HOTEL = {
   id: "hotel",
-  name: "호텔 무스 긴자 메이테츠",
-  area: "긴자 7초메",
-  lat: 35.6686,
-  lng: 139.7647,
-  memo: "숙소(출발지) · 7 Chome-12-9 Ginza, Chuo City"
+  name: "긴자 출발 기준점",
+  area: "긴자",
+  lat: 35.6712, // 실제 숙소 위치 대신 긴자역 인근 기준 좌표 사용
+  lng: 139.7650,
+  memo: "긴자 기준 출발지 (실제 숙소 주소는 개인 메모에 보관)"
 };
 
 const ZONES = {
@@ -49,28 +49,28 @@ const ZONES = {
 
 const DAY_INFO = {
   1: {
-    label: "Day 1 · 1/26(화)",
+    label: "Day 1 · 입국일",
     type: "",
-    title: "✈️ 가는 편 · ZE609 (인천 T1 07:00 → 나리타 T3 10:00)",
-    desc: "입국 후 긴자 호텔에 짐 맡기면 오후 12:30~13:00쯤 첫 일정 시작 추천!"
+    title: "✈️ 입국 · 첫날 일정",
+    desc: "도착 및 짐 보관 후 가볍게 시작하는 날! 입국 시각에 맞춰 첫 일정을 담아보세요."
   },
   2: {
-    label: "Day 2 · 1/27(수)",
+    label: "Day 2 · 2일차",
     type: "full-day",
     title: "🗓️ 도쿄 풀타임 일정 (2일차)",
-    desc: "아침부터 밤까지 여유롭게 돌기 좋은 날! 숙소 출발로 최적 동선을 짜보세요."
+    desc: "아침부터 밤까지 여유롭게 돌기 좋은 날! 출발지 기준으로 최적 동선을 짜보세요."
   },
   3: {
-    label: "Day 3 · 1/28(목)",
+    label: "Day 3 · 3일차",
     type: "full-day",
     title: "🗓️ 도쿄 풀타임 일정 (3일차)",
-    desc: "아침부터 밤까지 여유롭게 돌기 좋은 날! 숙소 출발로 최적 동선을 짜보세요."
+    desc: "아침부터 밤까지 여유롭게 돌기 좋은 날! 출발지 기준으로 최적 동선을 짜보세요."
   },
   4: {
-    label: "Day 4 · 1/29(금)",
+    label: "Day 4 · 출국일",
     type: "departure",
-    title: "✈️ 오는 편 · 7C1104 (나리타 T3 14:00 → 인천 T1 17:05)",
-    desc: "긴자에서 늦어도 10:00~10:30 공항 출발 권장! 오전엔 숙소 근처 1곳만 가볍게 추천해요."
+    title: "✈️ 출국 · 마지막 날 일정",
+    desc: "공항 이동 시간을 넉넉히 확보하세요! 오전엔 출발지 근처 1곳만 가볍게 추천해요."
   }
 };
 
@@ -306,13 +306,13 @@ function isMobileViewport() {
   return window.matchMedia("(max-width: 768px)").matches;
 }
 
-// 1. 지도 초기화 (호텔 중심)
+// 1. 지도 초기화 (긴자 기준점 중심)
 const map = L.map("map").setView([HOTEL.lat, HOTEL.lng], 12);
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution: "&copy; OpenStreetMap contributors"
 }).addTo(map);
 
-// 레이어 순서: 미리보기 핀(아래) → 내 일정 경로(중간) → 호텔 핀(위)
+// 레이어 순서: 미리보기 핀(아래) → 내 일정 경로(중간) → 출발 기준점 핀(위)
 const previewLayer = L.layerGroup().addTo(map);
 const routeLayer = L.layerGroup().addTo(map);
 const hotelLayer = L.layerGroup().addTo(map);
@@ -435,8 +435,8 @@ function buildKakaoScheduleText() {
   if (totalCount === 0) return "";
 
   const lines = [
-    "🗼 도쿄 여행 일정 (1/26~1/29)",
-    `🏨 숙소: ${HOTEL.name} (${HOTEL.area})`,
+    "🗼 도쿄 여행 일정",
+    `🏨 출발: ${HOTEL.name} (${HOTEL.area})`,
     ""
   ];
 
@@ -806,7 +806,7 @@ function clearRecommendations() {
   renderRecommendations();
 }
 
-// 5. 항공편·일정 배너 렌더링
+// 5. 일정 안내 배너 렌더링
 function renderDayBanner() {
   const info = DAY_INFO[state.currentDay];
   dayBannerEl.className = `day-banner ${info.type}`.trim();
