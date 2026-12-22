@@ -295,6 +295,20 @@ function formatDistanceLabel(km) {
   return `약 ${km.toFixed(1)}km`;
 }
 
+function formatPlaceMeta(place, sep = " | ") {
+  const parts = [place.category];
+  if (place.google != null && place.google !== "") {
+    parts.push(`구글 ⭐${place.google}`);
+  }
+  if (place.tabelog != null && place.tabelog !== "") {
+    parts.push(`타베로그 🍽️${place.tabelog}`);
+  }
+  if (parts.length === 1) {
+    parts.push("평점 정보 없음");
+  }
+  return parts.join(sep);
+}
+
 function getPreviewMarkerMeta(category) {
   if (category === "관광지") return { className: "preview-marker sight", label: "관" };
   if (category === "쇼핑") return { className: "preview-marker shop", label: "쇼" };
@@ -701,7 +715,7 @@ function focusSinglePlace(place) {
     popupEl.style.minWidth = "175px";
     popupEl.innerHTML = `
       <b>${place.name}</b> (${place.area})<br>
-      <small style="color:#4b5563;">${place.category} · 구글 ⭐${place.google}${place.tabelog ? ` | 타베로그 🍽️${place.tabelog}` : ""}</small>
+      <small style="color:#4b5563;">${formatPlaceMeta(place, " · ")}</small>
       <div style="margin:6px 0;font-size:12px;line-height:1.4;color:#374151;">${place.memo}</div>
     `;
 
@@ -767,7 +781,7 @@ function renderRecommendations() {
     li.innerHTML = `
       <div class="card-info">
         <strong>${place.name}</strong> (${place.area})
-        <small>${place.category} | 구글 ⭐${place.google} ${place.tabelog ? `| 타베로그 🍽️${place.tabelog}` : ""}</small>
+        <small>${formatPlaceMeta(place)}</small>
         ${matchText ? `<span class="recommend-match">${matchText}</span>` : ""}
       </div>
       <div class="recommend-card-actions">
@@ -852,7 +866,7 @@ function renderPlaceList(filtered) {
     li.innerHTML = `
       <div class="card-info">
         <strong>${place.name}</strong> (${place.area})
-        <small>${place.category} | 구글 ⭐${place.google} ${place.tabelog ? `| 타베로그 🍽️${place.tabelog}` : ""}</small>
+        <small>${formatPlaceMeta(place)}</small>
         <small style="margin-top: 6px; color: #374151; line-height: 1.4;">💬 ${place.memo}</small>
       </div>
       <button ${isSelected ? "disabled" : ""}>${isSelected ? "담김" : "담기"}</button>
@@ -888,7 +902,7 @@ function renderPreviewMarkers(filtered) {
     popupEl.style.minWidth = "170px";
     popupEl.innerHTML = `
       <b>${place.name}</b> (${place.area})<br>
-      <small style="color:#4b5563;">${place.category} · 구글 ⭐${place.google}${place.tabelog ? ` | 타베로그 🍽️${place.tabelog}` : ""}</small>
+      <small style="color:#4b5563;">${formatPlaceMeta(place, " · ")}</small>
       <div style="margin:6px 0;font-size:12px;line-height:1.4;color:#374151;">${place.memo}</div>
     `;
 
@@ -998,341 +1012,4 @@ function movePlaceToDay(place, targetDay) {
 function createLegRow(from, to) {
   const distKm = getDistance(from, to);
   const li = document.createElement("li");
-  li.className = "leg-row";
-  li.innerHTML = `
-    <span class="leg-dist">↓ 직선 ${formatDistanceLabel(distKm)}</span>
-    <a class="leg-transit-link" href="${buildLegTransitUrl(from, to)}" target="_blank" rel="noopener">
-      🚇 대중교통 ↗
-    </a>
-  `;
-  return li;
-}
-
-// 9-2. 현재 Day 일정 렌더링 (순서 변경 · Day 이동 · 구간 길찾기 · 시간/예약 메모)
-function renderSelectedList() {
-  const places = getSelectedPlaces();
-  currentDayLabelEl.textContent = DAY_INFO[state.currentDay].label;
-  selectedCountEl.textContent = places.length;
-  if (mobileSelectedCountEl) {
-    mobileSelectedCountEl.textContent = places.length;
-  }
-  selectedListEl.innerHTML = "";
-
-  if (state.startFromHotel) {
-    const hotelLi = document.createElement("li");
-    hotelLi.className = "card hotel-card";
-    hotelLi.innerHTML = `
-      <div class="card-info">
-        <strong>🏨 출발 · ${HOTEL.name}</strong>
-        <small>${HOTEL.area} (고정 출발지)</small>
-      </div>
-    `;
-    selectedListEl.appendChild(hotelLi);
-  }
-
-  places.forEach((place, idx) => {
-    const prevStop = idx === 0 ? (state.startFromHotel ? HOTEL : null) : places[idx - 1];
-    if (prevStop) {
-      selectedListEl.appendChild(createLegRow(prevStop, place));
-    }
-
-    const li = document.createElement("li");
-    li.className = "card selected-card";
-
-    const dayOptions = [1, 2, 3, 4]
-      .map(
-        (d) =>
-          `<option value="${d}" ${d === state.currentDay ? "selected" : ""}>Day ${d}</option>`
-      )
-      .join("");
-
-    li.innerHTML = `
-      <div class="selected-card-top">
-        <div class="card-info">
-          <strong>${idx + 1}. ${place.name}</strong>
-          <small>${place.area} · ${place.category}</small>
-        </div>
-        <div class="selected-card-controls">
-          <button type="button" class="order-btn up-btn" aria-label="위로 이동" ${idx === 0 ? "disabled" : ""}>↑</button>
-          <button type="button" class="order-btn down-btn" aria-label="아래로 이동" ${idx === places.length - 1 ? "disabled" : ""}>↓</button>
-          <select class="move-day-select" aria-label="다른 날짜로 이동">${dayOptions}</select>
-          <button type="button" class="remove compact">삭제</button>
-        </div>
-      </div>
-      <input
-        type="text"
-        class="note-input"
-        placeholder="시간·예약 메모 (예: 17:30 시부야 스카이 예약)"
-      />
-    `;
-
-    const noteInput = li.querySelector(".note-input");
-    noteInput.value = getPlaceNote(state.currentDay, place.id);
-    noteInput.addEventListener("input", () => {
-      setPlaceNote(state.currentDay, place.id, noteInput.value);
-      saveState();
-    });
-
-    li.querySelector(".up-btn").addEventListener("click", () => movePlaceOrder(idx, -1));
-    li.querySelector(".down-btn").addEventListener("click", () => movePlaceOrder(idx, 1));
-    li.querySelector(".move-day-select").addEventListener("change", (e) => {
-      movePlaceToDay(place, Number(e.target.value));
-    });
-    li.querySelector(".remove").addEventListener("click", () => {
-      state.days[state.currentDay] = state.days[state.currentDay].filter((id) => id !== place.id);
-      setPlaceNote(state.currentDay, place.id, "");
-      saveState();
-      renderAll({ fitRoute: false });
-    });
-
-    selectedListEl.appendChild(li);
-  });
-}
-
-// 10. 최적 경로 알고리즘
-function optimizeRoute() {
-  const places = getSelectedPlaces();
-  const minCount = state.startFromHotel ? 1 : 2;
-  if (places.length < minCount) {
-    alert(state.startFromHotel ? "최소 1개 이상의 장소를 담아주세요!" : "최소 2개 이상의 장소를 담아주세요!");
-    return;
-  }
-
-  const unvisited = [...places];
-  const ordered = [];
-  let current = state.startFromHotel ? HOTEL : unvisited.shift();
-  if (!state.startFromHotel) ordered.push(current);
-
-  while (unvisited.length > 0) {
-    let nearestIdx = 0;
-    let minDist = Infinity;
-
-    unvisited.forEach((candidate, idx) => {
-      const dist = getDistance(current, candidate);
-      if (dist < minDist) {
-        minDist = dist;
-        nearestIdx = idx;
-      }
-    });
-
-    current = unvisited.splice(nearestIdx, 1)[0];
-    ordered.push(current);
-  }
-
-  state.days[state.currentDay] = ordered.map((p) => p.id);
-  saveState();
-
-  if (isMobileViewport()) {
-    renderAll({ fitRoute: false });
-    setMobileView("map", () => updateRouteDisplay(true));
-  } else {
-    renderAll({ fitRoute: true });
-  }
-}
-
-// 11. 지도에 현재 Day 경로 표시 & 구글 지도 링크 갱신
-function updateRouteDisplay(fitRoute = true) {
-  routeLayer.clearLayers();
-  const places = getSelectedPlaces();
-  const fullRoute = state.startFromHotel ? [HOTEL, ...places] : [...places];
-
-  const stopLatLngs = [];
-  places.forEach((p, idx) => {
-    stopLatLngs.push([p.lat, p.lng]);
-    const icon = L.divIcon({
-      className: "num-marker",
-      html: idx + 1,
-      iconSize: [28, 28],
-      iconAnchor: [14, 14]
-    });
-    const userNote = getPlaceNote(state.currentDay, p.id).trim();
-    const noteHtml = userNote
-      ? `<div style="margin-top:4px;padding:4px 6px;border-radius:4px;background:#fef3c7;color:#92400e;font-size:12px;">📝 ${escapeHtml(userNote)}</div>`
-      : "";
-    L.marker([p.lat, p.lng], { icon, zIndexOffset: 500 })
-      .bindPopup(`<b>${idx + 1}. ${p.name}</b><br>${p.memo}${noteHtml}`)
-      .addTo(routeLayer);
-  });
-
-  const canFit = fitRoute && (!isMobileViewport() || currentMobileView === "map");
-
-  if (fullRoute.length >= 2) {
-    const lineCoords = fullRoute.map((p) => [p.lat, p.lng]);
-    const polyline = L.polyline(lineCoords, { color: "#2563eb", weight: 4 }).addTo(routeLayer);
-    if (canFit) {
-      map.fitBounds(polyline.getBounds(), { padding: [45, 45] });
-    }
-    googleMapsLink.href = buildGoogleMapsRouteUrl(fullRoute);
-    googleMapsLink.classList.remove("hidden");
-  } else {
-    googleMapsLink.classList.add("hidden");
-    if (canFit) {
-      if (stopLatLngs.length === 1) {
-        map.setView(stopLatLngs[0], 13);
-      } else {
-        map.setView([HOTEL.lat, HOTEL.lng], 12);
-      }
-    }
-  }
-}
-
-function syncTabUI() {
-  dayTabBtns.forEach((btn) => {
-    btn.classList.toggle("active", Number(btn.dataset.day) === state.currentDay);
-  });
-  areaChipBtns.forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.zone === currentZone);
-  });
-  startFromHotelEl.checked = state.startFromHotel;
-}
-
-function updateFilterView() {
-  const filtered = getFilteredPlaces();
-  renderSearchStatus(filtered);
-  renderPlaceList(filtered);
-  renderPreviewMarkers(filtered);
-}
-
-function renderAll({ fitRoute = true } = {}) {
-  syncTabUI();
-  renderDayBanner();
-  renderRecommendations();
-  updateFilterView();
-  renderSelectedList();
-  updateRouteDisplay(fitRoute);
-}
-
-// 이벤트 연결
-dayTabBtns.forEach((btn) => {
-  btn.addEventListener("click", () => {
-    state.currentDay = Number(btn.dataset.day);
-    saveState();
-    renderAll({ fitRoute: true });
-  });
-});
-
-mobileViewBtns.forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const view = btn.dataset.view;
-    if (view === "map") {
-      setMobileView("map", () => updateRouteDisplay(true));
-    } else {
-      setMobileView("list");
-    }
-  });
-});
-
-window.addEventListener("resize", () => {
-  if (!isMobileViewport() || currentMobileView === "map") {
-    map.invalidateSize();
-  }
-});
-
-searchInput.addEventListener("input", () => {
-  currentSearchQuery = searchInput.value;
-  updateFilterView();
-});
-
-searchInput.addEventListener("keydown", (e) => {
-  if (e.isComposing) return;
-  if (e.key === "Enter" && currentSearchQuery.trim()) {
-    focusMapOnSearchResults(getFilteredPlaces());
-  }
-});
-
-searchClearBtn.addEventListener("click", () => {
-  currentSearchQuery = "";
-  searchInput.value = "";
-  updateFilterView();
-  focusMapOnZone(currentZone, false);
-  searchInput.focus();
-});
-
-recommendBtn.addEventListener("click", () => {
-  runRecommend(recommendInput.value);
-});
-
-recommendInput.addEventListener("keydown", (e) => {
-  if (e.isComposing) return;
-  if (e.key === "Enter") {
-    runRecommend(recommendInput.value);
-  }
-});
-
-recommendClearBtn.addEventListener("click", clearRecommendations);
-
-recommendChipBtns.forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const query = btn.dataset.query;
-    if (activeRecommendQuery === query) {
-      clearRecommendations();
-    } else {
-      runRecommend(query);
-    }
-  });
-});
-
-areaChipBtns.forEach((btn) => {
-  btn.addEventListener("click", () => {
-    currentZone = btn.dataset.zone;
-    if (currentSearchQuery) {
-      currentSearchQuery = "";
-      searchInput.value = "";
-    }
-    syncTabUI();
-    updateFilterView();
-    focusMapOnZone(currentZone, true);
-  });
-});
-
-startFromHotelEl.addEventListener("change", () => {
-  state.startFromHotel = startFromHotelEl.checked;
-  saveState();
-  renderAll({ fitRoute: false });
-});
-
-clearDayBtn.addEventListener("click", () => {
-  if (state.days[state.currentDay].length === 0) return;
-  if (confirm(`${DAY_INFO[state.currentDay].label} 일정을 모두 비울까요?`)) {
-    state.days[state.currentDay].forEach((id) => setPlaceNote(state.currentDay, id, ""));
-    state.days[state.currentDay] = [];
-    saveState();
-    renderAll({ fitRoute: false });
-  }
-});
-
-copyLinkBtn.addEventListener("click", async () => {
-  const totalCount = [1, 2, 3, 4].reduce(
-    (sum, day) => sum + (state.days[day]?.length || 0),
-    0
-  );
-  if (totalCount === 0) {
-    showToast("먼저 일정을 1개 이상 담아주세요!");
-    return;
-  }
-  const url = buildShareUrl();
-  const ok = await copyToClipboard(url);
-  showToast(ok ? "일정 링크를 복사했어요! 카톡에 붙여넣어 공유하세요." : "복사에 실패했어요. 다시 시도해 주세요.");
-});
-
-copyTextBtn.addEventListener("click", async () => {
-  const text = buildKakaoScheduleText();
-  if (!text) {
-    showToast("먼저 일정을 1개 이상 담아주세요!");
-    return;
-  }
-  const ok = await copyToClipboard(text);
-  showToast(ok ? "카톡용 일정을 복사했어요! 카톡방에 붙여넣기 하세요." : "복사에 실패했어요. 다시 시도해 주세요.");
-});
-
-[categoryFilter, tabelogFilter, googleFilter].forEach((el) =>
-  el.addEventListener("change", updateFilterView)
-);
-optimizeBtn.addEventListener("click", optimizeRoute);
-
-renderHotelMarker();
-renderAll({ fitRoute: true });
-
-if (loadedFromSharedUrl) {
-  showToast("공유된 도쿄 일정을 불러왔어요!");
-}
+  li.className = "
