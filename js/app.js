@@ -137,14 +137,53 @@ const SYNONYMS = {
 
 const STORAGE_KEY = "tokyo_route_planner_v1";
 
-// 상태 (localStorage에 날짜별 장소 id 저장)
+// 상태 (URL 공유 파라미터 우선, 없으면 localStorage 불러오기)
+let loadedFromSharedUrl = false;
 let state = loadState();
 let currentZone = "all";
 let currentSearchQuery = "";
 let activeRecommendQuery = "";
 let currentMobileView = "list";
+let toastTimer = null;
+
+function parseSharedUrlState() {
+  const params = new URLSearchParams(window.location.search);
+  const planParam = params.get("plan");
+  if (planParam === null) return null;
+
+  const validIds = new Set(PLACES.map((p) => p.id));
+  const dayChunks = planParam.split("-");
+  const days = { 1: [], 2: [], 3: [], 4: [] };
+
+  [1, 2, 3, 4].forEach((day, idx) => {
+    const chunk = dayChunks[idx] || "";
+    const ids = chunk
+      .split(",")
+      .map((v) => Number(v))
+      .filter((id) => Number.isInteger(id) && validIds.has(id));
+    days[day] = [...new Set(ids)];
+  });
+
+  const dayParam = Number(params.get("d"));
+  const currentDay = [1, 2, 3, 4].includes(dayParam) ? dayParam : 1;
+  const hotelParam = params.get("h");
+  const startFromHotel = hotelParam === "0" ? false : true;
+
+  return { currentDay, startFromHotel, days };
+}
 
 function loadState() {
+  const shared = parseSharedUrlState();
+  if (shared) {
+    loadedFromSharedUrl = true;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(shared));
+    // 새로고침 시 편집 내용이 덮어씌워지지 않도록 주소창 파라미터 정리
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+    return shared;
+  }
+
   const fallback = {
     currentDay: 1,
     startFromHotel: true,
@@ -182,6 +221,20 @@ function getSelectedPlaces(day = state.currentDay) {
 function getGoogleMapsSearchUrl(query) {
   const q = query.includes("도쿄") ? query : `도쿄 ${query}`;
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+}
+
+function buildGoogleMapsRouteUrl(route) {
+  if (!route || route.length < 2) return "";
+  const origin = `${route[0].lat},${route[0].lng}`;
+  const destination = `${route[route.length - 1].lat},${route[route.length - 1].lng}`;
+  const waypoints = route
+    .slice(1, -1)
+    .map((p) => `${p.lat},${p.lng}`)
+    .join("|");
+
+  let url = `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}&travelmode=transit`;
+  if (waypoints) url += `&waypoints=${encodeURIComponent(waypoints)}`;
+  return url;
 }
 
 function getPreviewMarkerMeta(category) {
@@ -243,8 +296,105 @@ const selectedCountEl = document.getElementById("selected-count");
 const clearDayBtn = document.getElementById("clear-day-btn");
 const optimizeBtn = document.getElementById("optimize-btn");
 const googleMapsLink = document.getElementById("google-maps-link");
+const copyLinkBtn = document.getElementById("copy-link-btn");
+const copyTextBtn = document.getElementById("copy-text-btn");
+const toastEl = document.getElementById("toast");
 const mobileViewBtns = document.querySelectorAll(".mobile-view-btn");
 const mobileSelectedCountEl = document.getElementById("mobile-selected-count");
+
+// 토스트 알림 표시
+function showToast(message) {
+  if (!toastEl) return;
+  toastEl.textContent = message;
+  toastEl.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toastEl.classList.add("hidden");
+  }, 2600);
+}
+
+// 클립보드 복사 (모바일 사파리 폴백 포함)
+async function copyToClipboard(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // 폴백으로 진행
+    }
+  }
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.style.position = "fixed";
+  textarea.style.left = "-9999px";
+  textarea.style.top = "0";
+  document.body.appendChild(textarea);
+  textarea.focus();
+  textarea.select();
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch {
+    ok = false;
+  }
+  document.body.removeChild(textarea);
+  return ok;
+}
+
+// 공유 URL 생성
+function buildShareUrl() {
+  const planStr = [1, 2, 3, 4]
+    .map((day) => (state.days[day] || []).join(","))
+    .join("-");
+  const base = `${window.location.origin}${window.location.pathname}`;
+  const params = new URLSearchParams();
+  params.set("plan", planStr);
+  params.set("h", state.startFromHotel ? "1" : "0");
+  params.set("d", String(state.currentDay));
+  return `${base}?${params.toString()}`;
+}
+
+// 카톡 공유용 일정 텍스트 생성
+function buildKakaoScheduleText() {
+  const totalCount = [1, 2, 3, 4].reduce(
+    (sum, day) => sum + (state.days[day]?.length || 0),
+    0
+  );
+  if (totalCount === 0) return "";
+
+  const lines = [
+    "🗼 도쿄 여행 일정 (1/26~1/29)",
+    `🏨 숙소: ${HOTEL.name} (${HOTEL.area})`,
+    ""
+  ];
+
+  [1, 2, 3, 4].forEach((day) => {
+    const places = getSelectedPlaces(day);
+    if (places.length === 0) return;
+
+    const info = DAY_INFO[day];
+    lines.push(`[${info.label}]`);
+    if (day === 1 || day === 4) {
+      lines.push(info.title);
+    }
+    if (state.startFromHotel) {
+      lines.push(`출발: ${HOTEL.name}`);
+    }
+    places.forEach((p, idx) => {
+      lines.push(`${idx + 1}. ${p.name} (${p.area} · ${p.category})`);
+    });
+
+    const fullRoute = state.startFromHotel ? [HOTEL, ...places] : [...places];
+    const mapUrl = buildGoogleMapsRouteUrl(fullRoute);
+    if (mapUrl) {
+      lines.push(`🗺️ 길찾기: ${mapUrl}`);
+    }
+    lines.push("");
+  });
+
+  lines.push(`🔗 내 일정 지도에서 열기: ${buildShareUrl()}`);
+  return lines.join("\n");
+}
 
 // 모바일 화면 전환 (목록 <-> 지도)
 function setMobileView(view, afterMapVisible) {
@@ -838,7 +988,8 @@ function updateRouteDisplay(fitRoute = true) {
     if (canFit) {
       map.fitBounds(polyline.getBounds(), { padding: [45, 45] });
     }
-    updateGoogleMapsLink(fullRoute);
+    googleMapsLink.href = buildGoogleMapsRouteUrl(fullRoute);
+    googleMapsLink.classList.remove("hidden");
   } else {
     googleMapsLink.classList.add("hidden");
     if (canFit) {
@@ -849,22 +1000,6 @@ function updateRouteDisplay(fitRoute = true) {
       }
     }
   }
-}
-
-// 12. 구글 지도 다중 경유지 대중교통 링크 생성
-function updateGoogleMapsLink(route) {
-  const origin = `${route[0].lat},${route[0].lng}`;
-  const destination = `${route[route.length - 1].lat},${route[route.length - 1].lng}`;
-  const waypoints = route
-    .slice(1, -1)
-    .map((p) => `${p.lat},${p.lng}`)
-    .join("|");
-
-  let url = `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}&travelmode=transit`;
-  if (waypoints) url += `&waypoints=${encodeURIComponent(waypoints)}`;
-
-  googleMapsLink.href = url;
-  googleMapsLink.classList.remove("hidden");
 }
 
 function syncTabUI() {
@@ -991,6 +1126,30 @@ clearDayBtn.addEventListener("click", () => {
   }
 });
 
+copyLinkBtn.addEventListener("click", async () => {
+  const totalCount = [1, 2, 3, 4].reduce(
+    (sum, day) => sum + (state.days[day]?.length || 0),
+    0
+  );
+  if (totalCount === 0) {
+    showToast("먼저 일정을 1개 이상 담아주세요!");
+    return;
+  }
+  const url = buildShareUrl();
+  const ok = await copyToClipboard(url);
+  showToast(ok ? "일정 링크를 복사했어요! 카톡에 붙여넣어 공유하세요." : "복사에 실패했어요. 다시 시도해 주세요.");
+});
+
+copyTextBtn.addEventListener("click", async () => {
+  const text = buildKakaoScheduleText();
+  if (!text) {
+    showToast("먼저 일정을 1개 이상 담아주세요!");
+    return;
+  }
+  const ok = await copyToClipboard(text);
+  showToast(ok ? "카톡용 일정을 복사했어요! 카톡방에 붙여넣기 하세요." : "복사에 실패했어요. 다시 시도해 주세요.");
+});
+
 [categoryFilter, tabelogFilter, googleFilter].forEach((el) =>
   el.addEventListener("change", updateFilterView)
 );
@@ -998,3 +1157,7 @@ optimizeBtn.addEventListener("click", optimizeRoute);
 
 renderHotelMarker();
 renderAll({ fitRoute: true });
+
+if (loadedFromSharedUrl) {
+  showToast("공유된 도쿄 일정을 불러왔어요!");
+}
