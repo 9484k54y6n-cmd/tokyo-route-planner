@@ -206,6 +206,57 @@ hr { border: none; border-top: 1px solid #e5e7eb; margin: 16px 0; }
   text-align: center; padding: 10px; border-radius: 8px; text-decoration: none;
   background: #10b981; color: #fff; font-weight: bold; font-size: 0.9rem;
 }
+
+/* 공유 버튼 영역 */
+.share-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.share-btn {
+  padding: 10px 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+  color: #1f2937;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.share-btn:hover {
+  background: #f3f4f6;
+  border-color: #9ca3af;
+}
+.share-btn.kakao {
+  background: #fee500;
+  border-color: #facc15;
+  color: #191919;
+}
+.share-btn.kakao:hover {
+  background: #fada0a;
+}
+
+/* 복사 완료 알림 토스트 */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 2000;
+  background: rgba(17, 24, 39, 0.92);
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+  white-space: nowrap;
+  max-width: calc(100vw - 32px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .hidden { display: none; }
 
 /* 지도 마커 */
@@ -312,5 +363,9 @@ hr { border: none; border-top: 1px solid #e5e7eb; margin: 16px 0; }
   /* 지도 하단 컨트롤이 전환 바에 가리지 않도록 여백 확보 */
   .leaflet-bottom {
     margin-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+
+  .toast {
+    bottom: calc(74px + env(safe-area-inset-bottom));
   }
 }
